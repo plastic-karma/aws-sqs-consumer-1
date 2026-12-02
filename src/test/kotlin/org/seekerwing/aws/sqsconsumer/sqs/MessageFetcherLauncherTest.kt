@@ -4,14 +4,12 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.mockkStatic
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.seekerwing.aws.sqsconsumer.configuration.MessageFetcherConfiguration
@@ -20,37 +18,38 @@ import org.seekerwing.aws.sqsconsumer.model.MessageEnvelope
 import org.seekerwing.aws.sqsconsumer.model.Queue
 import software.amazon.awssdk.services.sqs.model.Message
 
-internal class MessageFetcherLauncherTest : CoroutineScope {
-
-    private val supervisorJob = SupervisorJob()
-
-    override val coroutineContext: CoroutineContext
-        get() = Dispatchers.Default + supervisorJob
+internal class MessageFetcherLauncherTest {
 
     val queue: Queue = mockk()
     val channel: SendChannel<MessageEnvelope> = mockk(relaxUnitFun = true)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    @DisplayName("validate that launchMessageFetcher invokes Queue.fetchMessage and Channel.send each Message")
-    fun launchMessageFetcher() {
+    @DisplayName("Keep fetching after an exception and send each received message")
+    fun launchMessageFetcher() = runTest {
         val fetcherConfiguration = MessageFetcherConfiguration()
         val providerConfiguration = MessageProviderConfiguration(queue, fetcherConfiguration)
 
         mockkStatic("org.seekerwing.aws.sqsconsumer.sqs.MessageFetcherKt")
 
-        coEvery { queue.fetchMessage(fetcherConfiguration) } returns
-                listOf(Message.builder().body("M1").build()) andThen
-                listOf(Message.builder().body("M2").build()) andThenThrows
-                RuntimeException("everything explodes 💣") andThen
-                listOf(Message.builder().body("M3").build()) andThen
-                listOf(Message.builder().body("M4").build()) andThen
-                listOf()
+        val responses = listOf(
+            Result.success(listOf(Message.builder().body("M1").build())),
+            Result.success(listOf(Message.builder().body("M2").build())),
+            Result.failure(IllegalStateException("Receive failed")),
+            Result.success(listOf(Message.builder().body("M3").build())),
+            Result.success(listOf(Message.builder().body("M4").build())),
+        ).iterator()
+        coEvery { queue.fetchMessage(fetcherConfiguration) } coAnswers {
+            if (responses.hasNext()) {
+                responses.next().getOrThrow()
+            } else {
+                awaitCancellation()
+            }
+        }
 
         val messageFetcher = launchMessageFetcher(providerConfiguration, channel)
-        runBlocking {
-            delay(5000L)
-            messageFetcher.cancelAndJoin()
-        }
+        runCurrent()
+        messageFetcher.cancelAndJoin()
 
         coVerify { channel.send(MessageEnvelope(setOf(Message.builder().body("M1").build()), queue)) }
         coVerify { channel.send(MessageEnvelope(setOf(Message.builder().body("M2").build()), queue)) }

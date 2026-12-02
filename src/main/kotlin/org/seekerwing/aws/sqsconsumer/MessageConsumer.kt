@@ -14,7 +14,7 @@ import org.seekerwing.aws.sqsconsumer.sqs.deleteMessages
  * [ConsumerConfiguration.parallelism] to consume [MessageEnvelope]. The coroutine job is a while loop that reads
  * from the [ReceiveChannel] and invokes [MessageProcessor.processMessage] associated with the
  * [MessageEnvelope.sourceQueue]. If the [MessageProcessor.processMessage] completes successfully the consumer invokes
- * [org.seekerwing.aws.sqsconsumer.model.Queue.deleteMessage] which serves a ACK by removing message from Queue
+ * [deleteMessages] which serves a ACK by removing message from Queue
  * thus marking successful completion of the processing of the incoming message.
  */
 internal open class MessageConsumer(private val configuration: ConsumerConfiguration) {
@@ -24,25 +24,25 @@ internal open class MessageConsumer(private val configuration: ConsumerConfigura
     }
 
     private fun launchSingleConsumer(coroutineScope: CoroutineScope, channel: ReceiveChannel<MessageEnvelope>) =
-            coroutineScope.launch {
-                for (messageEnvelope in channel) {
-                    try {
-                        val failedMessages =
-                            messageEnvelope
-                                .sourceQueue
-                                .queueContext
-                                .messageProcessor
-                                .processMessages(messageEnvelope.messages)
+        coroutineScope.launch {
+            for (messageEnvelope in channel) {
+                try {
+                    val failedMessages =
+                        messageEnvelope
+                            .sourceQueue
+                            .queueContext
+                            .messageProcessor
+                            .processMessages(messageEnvelope.messages)
 
-                        val messagesToDelete = messageEnvelope.messages - failedMessages
-                        if (messagesToDelete.isNotEmpty()) {
-                            messageEnvelope.sourceQueue.deleteMessages(messagesToDelete)
-                        }
-                    } catch (e: Exception) {
-                        logger.error("exception processing message ${messageEnvelope.messages}", e)
+                    val messagesToDelete = messageEnvelope.messages - failedMessages
+                    if (messagesToDelete.isNotEmpty()) {
+                        messageEnvelope.sourceQueue.deleteMessages(messagesToDelete)
                     }
+                } catch (e: Exception) {
+                    logger.error("exception processing message ${messageEnvelope.messages}", e)
                 }
-    }
+            }
+        }
 
     companion object : Logging
 }

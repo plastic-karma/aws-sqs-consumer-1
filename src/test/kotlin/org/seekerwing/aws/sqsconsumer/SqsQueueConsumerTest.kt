@@ -5,7 +5,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.ReceiveChannel
-import kotlinx.coroutines.test.runBlockingTest
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.seekerwing.aws.sqsconsumer.messageprovider.MessageProvider
@@ -18,8 +18,8 @@ internal class SqsQueueConsumerTest {
     val messageProvider: MessageProvider = mockk()
 
     @Test
-    @DisplayName("validate that start invokes MessageProvider.provideMessages and MessageConsumer.launchConsumer")
-    fun start() = runBlockingTest {
+    @DisplayName("Start supplies the provider channel to the message consumer")
+    fun start() = runTest {
         val sqsQueueConsumer = SqsQueueConsumer(messageProvider, messageConsumer)
 
         coEvery { messageProvider.provideMessages(any<CoroutineScope>()) } returns receiveChannel

@@ -1,11 +1,6 @@
 # aws-sqs-consumer
 
-[![Build Status](https://travis-ci.com/SeekerWing/aws-sqs-consumer.svg?branch=master)](https://travis-ci.com/SeekerWing/aws-sqs-consumer)
-[![Download](https://api.bintray.com/packages/seekerwing/maven/aws-sqs-consumer/images/download.svg)](https://bintray.com/seekerwing/maven/aws-sqs-consumer/_latestVersion) 
-[![Coverage Status](https://codecov.io/gh/SeekerWing/aws-sqs-consumer/branch/master/graph/badge.svg)](https://codecov.io/gh/SeekerWing/aws-sqs-consumer)
-[![Code Climate](https://codeclimate.com/github/SeekerWing/aws-sqs-consumer/badges/gpa.svg)](https://codeclimate.com/github/SeekerWing/aws-sqs-consumer)
-[![Codacy Badge](https://api.codacy.com/project/badge/Grade/4b683e64165f48a0a5283f5b26f6cab7)](https://www.codacy.com/app/ray-barunray/aws-sqs-consumer?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=SeekerWing/aws-sqs-consumer&amp;utm_campaign=Badge_Grade) 
-[![Kotlin version badge](https://img.shields.io/badge/kotlin-1.3-blue.svg)](https://kotlinlang.org/docs/reference/whatsnew13.html) 
+[![Build](https://github.com/SeekerWing/aws-sqs-consumer/actions/workflows/build.yml/badge.svg)](https://github.com/SeekerWing/aws-sqs-consumer/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](http://www.apache.org/licenses/LICENSE-2.0)
 
 ## Introduction
@@ -20,6 +15,22 @@ The "unique selling proposition" of [AWS SQS Consumer](https://github.com/Seeker
 *   out-of-the-box exception handling via [Dead-Letter Queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html)
 *   hides complexity involved in invoking SQS APIs [ReceiveMessage](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_ReceiveMessage.html) and [DeleteMessage](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_DeleteMessage.html)
 *   cost reduction because default behavior set to [Long Polling](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-long-polling.html)  
+
+## Build from source
+
+Run the build with JDK 21 and the included Gradle wrapper. The published
+library still targets Java 8. Tests use mocks and do not require AWS
+credentials or an SQS queue.
+
+```sh
+./gradlew build
+./gradlew publishToMavenLocal
+```
+
+The build runs tests, lint, static analysis, and coverage checks, and generates
+API documentation. The second command installs the library, sources, and
+Javadoc in your local Maven repository. Bintray is no longer available, and
+this project does not configure an automatic remote release.
 
 ## Design
 

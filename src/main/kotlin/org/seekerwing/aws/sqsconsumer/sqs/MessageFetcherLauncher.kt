@@ -10,7 +10,7 @@ import org.seekerwing.aws.sqsconsumer.model.MessageEnvelope
 
 internal fun CoroutineScope.launchMessageFetcher(
     configuration: MessageProviderConfiguration,
-    channel: SendChannel<MessageEnvelope>
+    channel: SendChannel<MessageEnvelope>,
 ) = launch {
     while (isActive) {
         try {
@@ -23,7 +23,7 @@ internal fun CoroutineScope.launchMessageFetcher(
 
 private suspend fun fetchAndProcessMessages(
     configuration: MessageProviderConfiguration,
-    channel: SendChannel<MessageEnvelope>
+    channel: SendChannel<MessageEnvelope>,
 ) {
     configuration.queue
         .fetchMessage(configuration.messageFetcherConfiguration)

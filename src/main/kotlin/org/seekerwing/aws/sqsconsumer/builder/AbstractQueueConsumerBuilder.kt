@@ -11,7 +11,7 @@ import org.seekerwing.aws.sqsconsumer.messageprovider.MessageProvider
  * Currently supported queue consumers are [MultipleQueueConsumerBuilder] and [SingleQueueConsumerBuilder].
  */
 abstract class AbstractQueueConsumerBuilder(
-    private val consumerConfiguration: ConsumerConfiguration = ConsumerConfiguration()
+    private val consumerConfiguration: ConsumerConfiguration = ConsumerConfiguration(),
 ) : QueueConsumerBuilder {
 
     internal abstract fun messageProvider(): MessageProvider
