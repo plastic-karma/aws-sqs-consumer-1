@@ -26,8 +26,6 @@ console-reports:
 
 potential-bugs:
   active: true
-  DuplicateCaseInWhenExpression:
-    active: true
   EqualsAlwaysReturnsTrueOrFalse:
     active: true
   EqualsWithHashCodeExist:
@@ -41,10 +39,6 @@ potential-bugs:
   IteratorNotThrowingNoSuchElementException:
     active: true
   LateinitUsage:
-    active: true
-  MissingWhenCase:
-    active: true
-  RedundantElseInWhen:
     active: true
   UnconditionalJumpStatementInLoop:
     active: true
@@ -74,7 +68,7 @@ exceptions:
   active: true
   ExceptionRaisedInUnexpectedLocation:
     active: false
-    methodNames: 'toString,hashCode,equals,finalize'
+    methodNames: ['toString', 'hashCode', 'equals', 'finalize']
   InstanceOfCheckForException:
     active: true
   NotImplementedDeclaration:
@@ -153,7 +147,7 @@ complexity:
   ComplexInterface:
     threshold: 4
     includeStaticDeclarations: false
-  ComplexMethod:
+  CyclomaticComplexMethod:
     threshold: 10
   LabeledExpression:
     active: false
@@ -162,13 +156,15 @@ complexity:
   LongMethod:
     threshold: 20
   LongParameterList:
-    threshold: 4
+    functionThreshold: 4
+    constructorThreshold: 4
     ignoreDefaultParameters: false
   MethodOverloading:
     threshold: 2
   NestedBlockDepth:
     threshold: 2
   StringLiteralDuplication:
+    excludes: ['**/test/**']
     active: true
     threshold: 2
     ignoreAnnotation: true
@@ -183,102 +179,6 @@ complexity:
     ignoreDeprecated: false
     ignorePrivate: false
     ignoreOverridden: false
-
-formatting:
-  active: true
-  AnnotationOnSeparateLine:
-    active: true
-    autoCorrect: true
-  ChainWrapping:
-    active: true
-    autoCorrect: true
-  CommentSpacing:
-    active: true
-    autoCorrect: true
-  Filename:
-    active: true
-    autoCorrect: true
-  FinalNewline:
-    active: true
-    autoCorrect: true
-  ImportOrdering:
-    active: true
-    autoCorrect: true
-  Indentation:
-    active: true
-    indentSize: 4
-    continuationIndentSize: 4
-    autoCorrect: true
-  MaximumLineLength:
-    active: true
-    autoCorrect: true
-    maxLineLength: 120
-  ModifierOrdering:
-    active: true
-    autoCorrect: true
-  MultiLineIfElse:
-    active: true
-    autoCorrect: true
-  NoBlankLineBeforeRbrace:
-    active: true
-    autoCorrect: true
-  NoConsecutiveBlankLines:
-    active: true
-    autoCorrect: true
-  NoEmptyClassBody:
-    active: true
-    autoCorrect: true
-  NoLineBreakAfterElse:
-    active: true
-    autoCorrect: true
-  NoLineBreakBeforeAssignment:
-    active: true
-    autoCorrect: true
-  NoMultipleSpaces:
-    active: true
-    autoCorrect: true
-  NoSemicolons:
-    active: true
-    autoCorrect: true
-  NoTrailingSpaces:
-    active: true
-    autoCorrect: true
-  NoUnitReturn:
-    active: true
-    autoCorrect: true
-  NoUnusedImports:
-    active: true
-    autoCorrect: true
-  NoWildcardImports:
-    active: true
-    autoCorrect: true
-  PackageName:
-    active: true
-    autoCorrect: true
-  ParameterListWrapping:
-    active: true
-    autoCorrect: true
-  SpacingAroundColon:
-    active: true
-    autoCorrect: true
-  SpacingAroundCurly:
-    active: true
-    autoCorrect: true
-  SpacingAroundKeyword:
-    active: true
-    autoCorrect: true
-  SpacingAroundOperators:
-    active: true
-    autoCorrect: true
-  SpacingAroundParens:
-    active: true
-    autoCorrect: true
-  SpacingAroundRangeOperator:
-    active: true
-    autoCorrect: true
-  StringTemplate:
-    active: true
-    autoCorrect: true
 
 style:
   active: true
@@ -298,10 +198,13 @@ style:
     active: true
   ForbiddenComment:
     active: true
-    values: 'TODO:,FIXME:,STOPSHIP:'
+    comments:
+      - {reason: 'Resolve this TODO before shipping.', value: 'TODO:'}
+      - {reason: 'Resolve this FIXME before shipping.', value: 'FIXME:'}
+      - {reason: 'Resolve this STOPSHIP before shipping.', value: 'STOPSHIP:'}
   ForbiddenImport:
     active: true
-    imports: ''
+    imports: []
   ForbiddenVoid:
     active: true
   FunctionOnlyReturningConstant:
@@ -309,13 +212,16 @@ style:
   LoopWithTooManyJumpStatements:
     active: true
   MagicNumber:
+    excludes: ['**/test/**']
     active: true
-    ignoreNumbers: '-1,0,1,2'
+    ignoreNumbers: ['-1', '0', '1', '2']
     ignoreHashCodeFunction: false
     ignorePropertyDeclaration: false
     ignoreAnnotation: false
-  MandatoryBracesIfStatements:
+  BracesOnIfStatements:
     active: true
+    singleLine: 'always'
+    multiLine: 'always'
   MaxLineLength:
     active: true
     maxLineLength: 120
@@ -335,8 +241,10 @@ style:
     active: true
   OptionalUnit:
     active: true
-  OptionalWhenBraces:
+  BracesOnWhenStatements:
     active: true
+    singleLine: 'necessary'
+    multiLine: 'consistent'
   PreferToOverPairSyntax:
     active: true
   ProtectedMemberInFinalClass:
@@ -403,14 +311,16 @@ naming:
     enumEntryPattern: '^[A-Z$][a-zA-Z_$]*$'
   ForbiddenClassName:
     active: true
-    forbiddenName: ''
+    forbiddenName: []
   FunctionMaxLength:
+    excludes: ['**/test/**']
     active: true
     maximumFunctionNameLength: 25
   FunctionMinLength:
     active: true
     minimumFunctionNameLength: 4
   FunctionNaming:
+    excludes: ['**/test/**']
     active: true
     functionPattern: '^[a-z$][a-zA-Z$0-9]*$'
   FunctionParameterNaming:
@@ -432,6 +342,7 @@ naming:
     active: true
     maximumVariableNameLength: 25
   VariableMinLength:
+    excludes: ['**/test/**']
     active: true
     minimumVariableNameLength: 4
   VariableNaming:
@@ -447,6 +358,7 @@ comments:
   EndOfSentenceFormat:
     active: true
   UndocumentedPublicClass:
+    excludes: ['**/test/**']
     active: true
     searchInNestedClass: true
     searchInInnerClass: true

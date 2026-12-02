@@ -1,14 +1,13 @@
 package org.seekerwing.aws.sqsconsumer.sqs
 
-import com.nhaarman.mockitokotlin2.mock
-import com.nhaarman.mockitokotlin2.times
-import com.nhaarman.mockitokotlin2.verify
-import com.nhaarman.mockitokotlin2.whenever
-import java.util.concurrent.CompletableFuture
-import kotlinx.coroutines.test.runBlockingTest
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.seekerwing.aws.sqsconsumer.MessageProcessor
 import org.seekerwing.aws.sqsconsumer.configuration.MessageFetcherConfiguration
 import org.seekerwing.aws.sqsconsumer.model.Queue
@@ -17,6 +16,7 @@ import software.amazon.awssdk.services.sqs.SqsAsyncClient
 import software.amazon.awssdk.services.sqs.model.Message
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest
 import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse
+import java.util.concurrent.CompletableFuture
 
 internal class MessageFetcherTest {
 
@@ -24,7 +24,7 @@ internal class MessageFetcherTest {
 
     @Test
     @DisplayName("validate that fetchMessage invokes SQS receiveMessage")
-    fun fetchMessage() = runBlockingTest {
+    fun fetchMessage() = runTest {
         val receiveMessageRequest: ReceiveMessageRequest = ReceiveMessageRequest
             .builder()
             .queueUrl(QUEUE_URL)
@@ -38,10 +38,14 @@ internal class MessageFetcherTest {
             .build()
 
         whenever(sqsAsyncClient.receiveMessage(receiveMessageRequest))
-            .thenReturn(CompletableFuture.completedFuture(ReceiveMessageResponse
-                .builder()
-                .messages(message)
-                .build()))
+            .thenReturn(
+                CompletableFuture.completedFuture(
+                    ReceiveMessageResponse
+                        .builder()
+                        .messages(message)
+                        .build(),
+                ),
+            )
 
         val messageProcessor = object : MessageProcessor {
             override suspend fun processMessage(message: Message) {

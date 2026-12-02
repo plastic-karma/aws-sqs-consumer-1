@@ -5,9 +5,11 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.test.runBlockingTest
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.seekerwing.aws.sqsconsumer.configuration.MessageFetcherConfiguration
@@ -18,9 +20,10 @@ import org.seekerwing.aws.sqsconsumer.sqs.launchMessageFetcher
 
 internal class SingleQueueBasedMessageProviderTest {
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    @DisplayName("validate that provideMessages invokes launchMessageFetcher N (parallelism) times")
-    fun provideMessage() = runBlockingTest {
+    @DisplayName("Launch the configured number of fetchers")
+    fun provideMessage() = runTest {
         val queue: Queue = mockk()
         val fetcherConfiguration = MessageFetcherConfiguration()
         val providerConfiguration = MessageProviderConfiguration(queue, fetcherConfiguration, 2)
@@ -33,6 +36,7 @@ internal class SingleQueueBasedMessageProviderTest {
 
         val messageProvider = SingleQueueBasedMessageProvider(providerConfiguration)
         messageProvider.provideMessages(this)
+        runCurrent()
 
         coVerify(exactly = 2) {
             any<CoroutineScope>().launchMessageFetcher(eq(providerConfiguration), any<SendChannel<MessageEnvelope>>())

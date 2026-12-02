@@ -15,7 +15,7 @@ import org.seekerwing.aws.sqsconsumer.messageprovider.MultipleQueueBasedMessageP
  */
 class MultipleQueueConsumerBuilder(
     private val messageProviderConfigurations: MessageProviderConfigurations,
-    private val consumerConfiguration: ConsumerConfiguration = ConsumerConfiguration()
+    private val consumerConfiguration: ConsumerConfiguration = ConsumerConfiguration(),
 ) : AbstractQueueConsumerBuilder(consumerConfiguration) {
 
     override fun messageProvider(): MessageProvider = MultipleQueueBasedMessageProvider(messageProviderConfigurations)

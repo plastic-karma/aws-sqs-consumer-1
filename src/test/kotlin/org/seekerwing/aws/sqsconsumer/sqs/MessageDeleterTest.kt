@@ -1,13 +1,12 @@
 package org.seekerwing.aws.sqsconsumer.sqs
 
-import com.nhaarman.mockitokotlin2.mock
-import com.nhaarman.mockitokotlin2.times
-import com.nhaarman.mockitokotlin2.verify
-import com.nhaarman.mockitokotlin2.whenever
-import java.util.concurrent.CompletableFuture
-import kotlinx.coroutines.test.runBlockingTest
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.seekerwing.aws.sqsconsumer.MessageProcessor
 import org.seekerwing.aws.sqsconsumer.model.Queue
 import org.seekerwing.aws.sqsconsumer.model.QueueContext
@@ -16,6 +15,7 @@ import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchRequest
 import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchRequestEntry
 import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchResponse
 import software.amazon.awssdk.services.sqs.model.Message
+import java.util.concurrent.CompletableFuture
 
 internal class MessageDeleterTest {
 
@@ -23,7 +23,7 @@ internal class MessageDeleterTest {
 
     @Test
     @DisplayName("validate that deleteMessages invokes SQS deleteMessageBatch")
-    fun deleteMessages() = runBlockingTest {
+    fun deleteMessages() = runTest {
         val message: Message = Message
             .builder()
             .body("HelloWorld")
@@ -36,7 +36,9 @@ internal class MessageDeleterTest {
                 CompletableFuture.completedFuture(
                     DeleteMessageBatchResponse
                         .builder()
-                        .build()))
+                        .build(),
+                ),
+            )
 
         val messageProcessor = object : MessageProcessor {
             override suspend fun processMessage(message: Message) {
@@ -49,13 +51,16 @@ internal class MessageDeleterTest {
         verify(sqsAsyncClient, times(1)).deleteMessageBatch(deleteMessageBatchRequest)
     }
 
-    private fun buildDeleteMessageBatchRequest(message: Message): DeleteMessageBatchRequest {
-        return DeleteMessageBatchRequest.builder()
+    private fun buildDeleteMessageBatchRequest(message: Message): DeleteMessageBatchRequest =
+        DeleteMessageBatchRequest.builder()
             .queueUrl("QUEUE_URL")
-            .entries(listOf(DeleteMessageBatchRequestEntry.builder()
-                .id(message.messageId())
-                .receiptHandle(message.receiptHandle())
-                .build()))
+            .entries(
+                listOf(
+                    DeleteMessageBatchRequestEntry.builder()
+                        .id(message.messageId())
+                        .receiptHandle(message.receiptHandle())
+                        .build(),
+                ),
+            )
             .build()
-    }
 }

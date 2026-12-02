@@ -18,10 +18,14 @@ internal class MessageProviderConfigurationTest {
 
     @Test
     fun getMessageFetcherConfiguration() {
-        assertEquals(fetcherConfiguration,
-            MessageProviderConfiguration(queue, fetcherConfiguration).messageFetcherConfiguration)
-        assertEquals(fetcherConfiguration,
-            MessageProviderConfiguration(queue, fetcherConfiguration, PARALLELISM).messageFetcherConfiguration)
+        assertEquals(
+            fetcherConfiguration,
+            MessageProviderConfiguration(queue, fetcherConfiguration).messageFetcherConfiguration,
+        )
+        assertEquals(
+            fetcherConfiguration,
+            MessageProviderConfiguration(queue, fetcherConfiguration, PARALLELISM).messageFetcherConfiguration,
+        )
     }
 
     @Test

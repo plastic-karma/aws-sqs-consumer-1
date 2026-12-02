@@ -18,11 +18,9 @@ suspend fun Queue.deleteMessages(messages: Set<Message>): DeleteMessageBatchResp
         .await()
 }
 
-private fun buildEntries(messages: Set<Message>): List<DeleteMessageBatchRequestEntry> {
-    return messages.map {
-        DeleteMessageBatchRequestEntry.builder()
-            .id(it.messageId())
-            .receiptHandle(it.receiptHandle())
-            .build()
-    }
+private fun buildEntries(messages: Set<Message>): List<DeleteMessageBatchRequestEntry> = messages.map {
+    DeleteMessageBatchRequestEntry.builder()
+        .id(it.messageId())
+        .receiptHandle(it.receiptHandle())
+        .build()
 }

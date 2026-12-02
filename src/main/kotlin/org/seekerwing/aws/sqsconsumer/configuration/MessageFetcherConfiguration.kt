@@ -1,8 +1,10 @@
 package org.seekerwing.aws.sqsconsumer.configuration
 
+import org.seekerwing.aws.sqsconsumer.sqs.fetchMessage
+
 /**
  * [MessageFetcherConfiguration] provides configuration options for
- * [MessageFetcherKt.fetchMessage][org.seekerwing.aws.sqsconsumer.sqs.MessageFetcherKt.fetchMessage].
+ * [fetchMessage].
  *
  * [maximumNumberOfMessages] indicates how many messages should be fetched from the queue in a single request;
  * valid values: 1 to 10; default value: 10.
@@ -24,5 +26,5 @@ data class MessageFetcherConfiguration(
     val maximumNumberOfMessages: Int = 10,
     val waitTimeSeconds: Int = 20,
     val visibilityTimeoutSeconds: Int = 30,
-    val maxBatchSize: Int = 1
+    val maxBatchSize: Int = 1,
 )

@@ -15,7 +15,7 @@ import org.seekerwing.aws.sqsconsumer.messageprovider.SingleQueueBasedMessagePro
  */
 class SingleQueueConsumerBuilder(
     private val messageProviderConfiguration: MessageProviderConfiguration,
-    private val consumerConfiguration: ConsumerConfiguration = ConsumerConfiguration()
+    private val consumerConfiguration: ConsumerConfiguration = ConsumerConfiguration(),
 ) : AbstractQueueConsumerBuilder(consumerConfiguration) {
 
     override fun messageProvider(): MessageProvider = SingleQueueBasedMessageProvider(messageProviderConfiguration)

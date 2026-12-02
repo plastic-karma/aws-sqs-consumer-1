@@ -4,9 +4,11 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.ChannelIterator
 import kotlinx.coroutines.channels.ReceiveChannel
-import kotlinx.coroutines.test.runBlockingTest
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.seekerwing.aws.sqsconsumer.configuration.ConsumerConfiguration
@@ -24,9 +26,10 @@ internal class MessageConsumerTest {
     val channel: ReceiveChannel<MessageEnvelope> = mockk()
     val channelIterator: ChannelIterator<MessageEnvelope> = mockk()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    @DisplayName("validate that launchConsumer iterates over ReceiveChannel invokes MessageProcessor.processMessages and Queue.deleteMessages for each Message batch")
-    fun launchConsumer() = runBlockingTest {
+    @DisplayName("Process each batch and delete only successful messages")
+    fun launchConsumer() = runTest {
         val queueContext = QueueContext(messageProcessor)
         val consumerConfiguration = ConsumerConfiguration(2)
         val messageConsumer = MessageConsumer(consumerConfiguration)
@@ -54,20 +57,21 @@ internal class MessageConsumerTest {
 
         coEvery { channel.iterator() } returns channelIterator
         coEvery { channelIterator.hasNext() } returns
-                true andThen
-                true andThen
-                true andThen
-                true andThen
-                true andThen
-                false
+            true andThen
+            true andThen
+            true andThen
+            true andThen
+            true andThen
+            false
         coEvery { channelIterator.next() } returns
-                MessageEnvelope(messageBatch1, queue) andThen
-                MessageEnvelope(messageBatch2, queue) andThen
-                MessageEnvelope(messageBatch3, queue) andThen
-                MessageEnvelope(messageBatch4, queue) andThen
-                MessageEnvelope(messageBatch5, queue)
+            MessageEnvelope(messageBatch1, queue) andThen
+            MessageEnvelope(messageBatch2, queue) andThen
+            MessageEnvelope(messageBatch3, queue) andThen
+            MessageEnvelope(messageBatch4, queue) andThen
+            MessageEnvelope(messageBatch5, queue)
 
         messageConsumer.launchConsumer(this, channel)
+        runCurrent()
 
         coVerify(exactly = 1) { messageProcessor.processMessages(messageBatch1) }
         coVerify(exactly = 1) { messageProcessor.processMessages(messageBatch2) }
@@ -84,7 +88,6 @@ internal class MessageConsumerTest {
         coVerify(exactly = 0) { queue.deleteMessages(messageBatch5) }
     }
 
-    private fun buildMessage(identifier: Int): Message {
-        return Message.builder().body("M$identifier").receiptHandle("R$identifier").build()
-    }
+    private fun buildMessage(identifier: Int): Message =
+        Message.builder().body("M$identifier").receiptHandle("R$identifier").build()
 }
