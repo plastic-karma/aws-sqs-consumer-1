@@ -36,6 +36,8 @@ this project does not configure an automatic remote release.
 
 ![design diagram](aws-sqs-consumer.png)
 
+The [TLA+ and PlusCal models](formal/README.md) reproduce lifecycle and SQS delivery counterexamples.
+
 ## User Guide
 
 [AWS SQS Consumer](https://github.com/SeekerWing/aws-sqs-consumer) has two public interfaces for the user.
