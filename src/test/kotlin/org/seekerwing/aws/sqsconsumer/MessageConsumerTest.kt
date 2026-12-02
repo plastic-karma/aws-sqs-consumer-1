@@ -1,93 +1,173 @@
 package org.seekerwing.aws.sqsconsumer
 
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.mockk
-import io.mockk.mockkStatic
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.ChannelIterator
-import kotlinx.coroutines.channels.ReceiveChannel
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.DisplayName
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.seekerwing.aws.sqsconsumer.configuration.ConsumerConfiguration
 import org.seekerwing.aws.sqsconsumer.model.MessageEnvelope
 import org.seekerwing.aws.sqsconsumer.model.Queue
 import org.seekerwing.aws.sqsconsumer.model.QueueContext
-import org.seekerwing.aws.sqsconsumer.sqs.deleteMessages
+import software.amazon.awssdk.services.sqs.SqsAsyncClient
+import software.amazon.awssdk.services.sqs.model.BatchResultErrorEntry
+import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchRequest
 import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchResponse
+import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchResultEntry
 import software.amazon.awssdk.services.sqs.model.Message
+import java.util.concurrent.CompletableFuture
 
+@Timeout(10)
 internal class MessageConsumerTest {
 
-    val queue: Queue = mockk(relaxed = true, relaxUnitFun = true)
-    val messageProcessor: MessageProcessor = mockk(relaxed = true)
-    val channel: ReceiveChannel<MessageEnvelope> = mockk()
-    val channelIterator: ChannelIterator<MessageEnvelope> = mockk()
-
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    @DisplayName("Process each batch and delete only successful messages")
-    fun launchConsumer() = runTest {
-        val queueContext = QueueContext(messageProcessor)
-        val consumerConfiguration = ConsumerConfiguration(2)
-        val messageConsumer = MessageConsumer(consumerConfiguration)
-        val deleteBatchResponse = DeleteMessageBatchResponse.builder().build()
+    fun `only processed messages are sent for deletion and SQS entry failures are distinct`() = runBlocking {
+        val rejected = BatchResultErrorEntry.builder().id("1").code("InvalidReceiptHandle").build()
+        val sqs = RecordingSqsClient {
+            CompletableFuture.completedFuture(
+                DeleteMessageBatchResponse.builder()
+                    .successful(DeleteMessageBatchResultEntry.builder().id("0").build())
+                    .failed(rejected)
+                    .build(),
+            )
+        }
+        val first = message("first")
+        val second = message("second")
+        val failed = message("failed")
 
-        val messageBatch1 = setOf(buildMessage(1), buildMessage(2), buildMessage(3))
-        val messageBatch2 = setOf(buildMessage(4))
-        val messageBatch3 = setOf(buildMessage(5), buildMessage(6))
-        val messageBatch4 = setOf(buildMessage(7), buildMessage(8), buildMessage(9))
-        val messageBatch5 = emptySet<Message>()
+        val outcome = consumeBatch(envelope(sqs, linkedSetOf(first, second, failed)) { setOf(failed) })
 
-        mockkStatic("org.seekerwing.aws.sqsconsumer.sqs.MessageDeleterKt")
-
-        coEvery { queue.queueContext } returns queueContext
-        coEvery { messageProcessor.processMessages(messageBatch1) } returns emptySet()
-        coEvery { messageProcessor.processMessages(messageBatch2) } throws RuntimeException("processor exploded 💣")
-        coEvery { messageProcessor.processMessages(messageBatch3) } returns emptySet()
-        coEvery { messageProcessor.processMessages(messageBatch4) } returns setOf(buildMessage(8))
-        coEvery { messageProcessor.processMessages(messageBatch5) } returns emptySet()
-        coEvery { queue.deleteMessages(messageBatch1) } returns deleteBatchResponse
-        coEvery { queue.deleteMessages(messageBatch2) } returns deleteBatchResponse
-        coEvery { queue.deleteMessages(messageBatch3) } throws RuntimeException("queue exploded 💣")
-        coEvery { queue.deleteMessages(messageBatch4.minus(buildMessage(8))) } returns deleteBatchResponse
-        coEvery { queue.deleteMessages(messageBatch5) } returns deleteBatchResponse
-
-        coEvery { channel.iterator() } returns channelIterator
-        coEvery { channelIterator.hasNext() } returns
-            true andThen
-            true andThen
-            true andThen
-            true andThen
-            true andThen
-            false
-        coEvery { channelIterator.next() } returns
-            MessageEnvelope(messageBatch1, queue) andThen
-            MessageEnvelope(messageBatch2, queue) andThen
-            MessageEnvelope(messageBatch3, queue) andThen
-            MessageEnvelope(messageBatch4, queue) andThen
-            MessageEnvelope(messageBatch5, queue)
-
-        messageConsumer.launchConsumer(this, channel)
-        runCurrent()
-
-        coVerify(exactly = 1) { messageProcessor.processMessages(messageBatch1) }
-        coVerify(exactly = 1) { messageProcessor.processMessages(messageBatch2) }
-        coVerify(exactly = 1) { messageProcessor.processMessages(messageBatch3) }
-        coVerify(exactly = 1) { messageProcessor.processMessages(messageBatch4) }
-        coVerify(exactly = 1) { messageProcessor.processMessages(messageBatch5) }
-        coVerify(exactly = 1) { queue.deleteMessages(messageBatch1) }
-        // no delete because of exception in processing entire batch
-        coVerify(exactly = 0) { queue.deleteMessages(messageBatch2) }
-        coVerify(exactly = 1) { queue.deleteMessages(messageBatch3) }
-        // partial delete as one message failed in processing
-        coVerify(exactly = 1) { queue.deleteMessages(messageBatch4.minus(buildMessage(8))) }
-        // no delete because empty input message set
-        coVerify(exactly = 0) { queue.deleteMessages(messageBatch5) }
+        assertEquals(BatchOutcome.DeleteEntriesRejected(listOf(rejected)), outcome)
+        assertEquals(listOf("first", "second"), sqs.requests.single().entries().map { it.receiptHandle() })
     }
 
-    private fun buildMessage(identifier: Int): Message =
-        Message.builder().body("M$identifier").receiptHandle("R$identifier").build()
+    @Test
+    fun `empty or entirely failed processing issues no delete request`() = runBlocking {
+        val sqs = RecordingSqsClient()
+        val inputs = listOf(emptySet(), setOf(message("failed")))
+
+        for (messages in inputs) {
+            val outcome = consumeBatch(envelope(sqs, messages) { it })
+            assertEquals(BatchOutcome.NothingToAcknowledge, outcome)
+        }
+
+        assertTrue(sqs.requests.isEmpty())
+    }
+
+    @Test
+    fun `processor exceptions and processor-local cancellation leave the batch unacknowledged`() = runBlocking {
+        val sqs = RecordingSqsClient()
+        val messages = setOf(message("first"))
+        val failures = listOf(IllegalStateException("processor failed"), CancellationException("processor cancelled"))
+
+        for (failure in failures) {
+            val outcome = consumeBatch(envelope(sqs, messages) { throw failure })
+            assertEquals(BatchOutcome.ProcessingFailed(failure), outcome)
+        }
+
+        assertTrue(sqs.requests.isEmpty())
+    }
+
+    @Test
+    fun `failed delete request leaves the remote outcome unknown`() = runBlocking {
+        val failure = IllegalStateException("response unavailable")
+        val sqs = RecordingSqsClient {
+            CompletableFuture<DeleteMessageBatchResponse>().apply { completeExceptionally(failure) }
+        }
+
+        val outcome = consumeBatch(envelope(sqs, setOf(message("first"))) { emptySet() })
+
+        assertEquals(BatchOutcome.DeleteRequestFailed(failure), outcome)
+        assertEquals(1, sqs.requests.size)
+    }
+
+    @Test
+    fun `worker cancellation during processing prevents a new delete request even if processor returns`() =
+        runBlocking {
+            val sqs = RecordingSqsClient()
+            val job = launch {
+                consumeBatch(
+                    envelope(sqs, setOf(message("first"))) {
+                        currentCoroutineContext().cancel()
+                        emptySet()
+                    },
+                )
+            }
+
+            job.join()
+
+            assertTrue(job.isCancelled)
+            assertTrue(sqs.requests.isEmpty())
+        }
+
+    @Test
+    fun `workers continue after both kinds of delete failure and batch processing errors`() = runBlocking {
+        val sqs = RecordingSqsClient { request ->
+            val response = DeleteMessageBatchResponse.builder()
+            when (request.entries().single().receiptHandle()) {
+                "rejected" -> response.failed(
+                    BatchResultErrorEntry.builder().id("0").code("InvalidReceiptHandle").build(),
+                )
+
+                "unavailable" -> error("delete request failed")
+
+                else -> response.successful(DeleteMessageBatchResultEntry.builder().id("0").build())
+            }
+            CompletableFuture.completedFuture(response.build())
+        }
+        val channel = Channel<MessageEnvelope>(capacity = 4)
+        channel.send(envelope(sqs, setOf(message("rejected"))) { emptySet() })
+        channel.send(envelope(sqs, setOf(message("throws"))) { error("processor failed") })
+        channel.send(envelope(sqs, setOf(message("unavailable"))) { emptySet() })
+        channel.send(envelope(sqs, setOf(message("success"))) { emptySet() })
+        channel.close()
+
+        val worker = launch {
+            MessageConsumer(ConsumerConfiguration(parallelism = 1)).launchConsumer(this, channel)
+        }
+        worker.join()
+
+        assertEquals(
+            listOf("rejected", "unavailable", "success"),
+            sqs.requests.map { it.entries().single().receiptHandle() },
+        )
+    }
+
+    private fun message(receiptHandle: String) = Message.builder().messageId(receiptHandle)
+        .receiptHandle(receiptHandle).build()
+
+    private fun envelope(
+        sqs: SqsAsyncClient,
+        messages: Set<Message>,
+        process: suspend (Set<Message>) -> Set<Message>,
+    ): MessageEnvelope {
+        val processor = object : MessageProcessor {
+            override suspend fun processMessages(messages: Set<Message>) = process(messages)
+        }
+        return MessageEnvelope(messages, Queue(sqs, "queue-url", QueueContext(processor)))
+    }
+
+    private class RecordingSqsClient(
+        private val response: (DeleteMessageBatchRequest) -> CompletableFuture<DeleteMessageBatchResponse> = {
+            CompletableFuture.completedFuture(DeleteMessageBatchResponse.builder().build())
+        },
+    ) : SqsAsyncClient {
+        val requests = mutableListOf<DeleteMessageBatchRequest>()
+
+        override fun deleteMessageBatch(
+            request: DeleteMessageBatchRequest,
+        ): CompletableFuture<DeleteMessageBatchResponse> {
+            requests.add(request)
+            return response(request)
+        }
+
+        override fun serviceName() = "sqs"
+
+        override fun close() = Unit
+    }
 }

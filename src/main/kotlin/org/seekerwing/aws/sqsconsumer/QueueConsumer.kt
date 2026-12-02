@@ -14,7 +14,13 @@ import kotlinx.coroutines.Job
  */
 interface QueueConsumer {
 
+    /**
+     * Starts this one-shot consumer and returns its pipeline [Job]. Repeated calls return the same job.
+     * Joining it waits for polling and processing to finish, including cleanup after cancellation.
+     * A consumer stopped before startup returns a cancelled job without launching any workers.
+     */
     fun start(): Job
 
+    /** Requests cancellation without waiting. Build a new consumer to start again. */
     fun stop()
 }

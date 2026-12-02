@@ -10,7 +10,7 @@
 The [AWS SQS Consumer](https://github.com/SeekerWing/aws-sqs-consumer) reduces time to launch a SQS Message Consumer, by empowering developers to focus on business logic of consuming the message. 
 
 The "unique selling proposition" of [AWS SQS Consumer](https://github.com/SeekerWing/aws-sqs-consumer) includes:
-*   support for priority-based consumption of Messages across multiple Queues 
+*   concurrent polling of one or more queues with configurable per-queue poller counts
 *   asynchronous (truly non-blocking) implementation to maximize throughput and optimize resource utilization by leveraging [Asynchronous AWS SDK for Java 2.0](https://docs.aws.amazon.com/sdk-for-java/v2/developer-guide/basics-async.html) and [Kotlin > Coroutines > Channels](https://kotlinlang.org/docs/reference/coroutines/channels.html) 
 *   out-of-the-box exception handling via [Dead-Letter Queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html)
 *   hides complexity involved in invoking SQS APIs [ReceiveMessage](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_ReceiveMessage.html) and [DeleteMessage](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_DeleteMessage.html)
@@ -36,7 +36,8 @@ this project does not configure an automatic remote release.
 
 ![design diagram](aws-sqs-consumer.png)
 
-The [TLA+ and PlusCal models](formal/README.md) reproduce lifecycle and SQS delivery counterexamples.
+See the [consumer state inventory](docs/consumer-states.md) for lifecycle, polling, delivery, and acknowledgement behavior.
+The [TLA+ and PlusCal models](formal/README.md) check lifecycle and SQS delivery assumptions.
 
 ## User Guide
 
@@ -46,6 +47,10 @@ The [TLA+ and PlusCal models](formal/README.md) reproduce lifecycle and SQS deli
 
 The usage involves implementing a [MessageProcessor](https://github.com/SeekerWing/aws-sqs-consumer/blob/master/src/main/kotlin/org/seekerwing/aws/sqsconsumer/MessageProcessor.kt)
 and wiring up the [QueueConsumer](https://github.com/SeekerWing/aws-sqs-consumer/blob/master/src/main/kotlin/org/seekerwing/aws/sqsconsumer/QueueConsumer.kt)
+
+Each consumer starts once. `start()` returns the same lifetime `Job` on every call. Use `stop()` to request cancellation
+and join the job when you need to wait for all workers to finish. Build a new consumer to restart. The library does not
+close the caller-supplied SQS client.
 
 ### Implementing [MessageProcessor](https://github.com/SeekerWing/aws-sqs-consumer/blob/master/src/main/kotlin/org/seekerwing/aws/sqsconsumer/MessageProcessor.kt)
 ```kotlin
@@ -119,18 +124,12 @@ at [Calling Kotlin from Java](https://kotlinlang.org/docs/reference/java-to-kotl
 [Calling Java code from Kotlin](https://kotlinlang.org/docs/reference/java-interop.html).
 
 #### Q: How do I handle errors encountered while processing a message?
-A: The library recommends that you bubble up your exceptions and let the 
-[SQS (re-drive + DLQ)](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) 
-concept take care of it. Let us do a deep dive here to get a better understanding of what we're proposing.
-In the normal course of events, after the [MessageProcessor](https://github.com/SeekerWing/aws-sqs-consumer/blob/master/src/main/kotlin/org/seekerwing/aws/sqsconsumer/MessageProcessor.kt)
-returns control to the library (without an exception), the library deletes the message from the queue - thus marking 
-successful completion of the message processing. However, when the [MessageProcessor](https://github.com/SeekerWing/aws-sqs-consumer/blob/master/src/main/kotlin/org/seekerwing/aws/sqsconsumer/MessageProcessor.kt)
-throws an exception, the library does not delete the message from the queue. Eventually, the visibility timeout of the 
-message expires. When the visibility timeout of a message expires before it has been deleted explicitly by a consumer, 
-SQS assumes that the consumer has failed to process the message and makes it available to be consumed again. SQS keeps 
-on doing so until the maximum re-drive count is reached after which SQS pushes the message to the DLQ. We strongly 
-recommend against writing explicit code to move messages to DLQ because it adds a point of failure and complicates the 
-code maintenance in the user's codebase.
+A: Let processor exceptions reach the library. A thrown exception leaves the whole batch unacknowledged. To report
+partial failures, override `processMessages` and return the messages that failed. The consumer requests deletion only
+for the other messages. It logs failed delete requests and per-entry rejections without retrying them in the consumer.
+SQS can redeliver undeleted messages when visibility expires and move them to a dead-letter queue when a
+[redrive policy](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) is configured.
+Make processing idempotent because SQS can deliver a message more than once.
 
 #### Q: I hear on [AWS Lambda](https://aws.amazon.com/lambda/) I only need to implement my business logic?
 A: Yes, you are right. [AWS Lambda](https://aws.amazon.com/lambda/) does the heavy lifting of polling for messages and

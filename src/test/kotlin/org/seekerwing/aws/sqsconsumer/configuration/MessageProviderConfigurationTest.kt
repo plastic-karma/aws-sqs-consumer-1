@@ -2,6 +2,7 @@ package org.seekerwing.aws.sqsconsumer.configuration
 
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.seekerwing.aws.sqsconsumer.model.Queue
 
@@ -32,6 +33,12 @@ internal class MessageProviderConfigurationTest {
     fun getParallelism() {
         assertEquals(1, MessageProviderConfiguration(queue, fetcherConfiguration).parallelism)
         assertEquals(PARALLELISM, MessageProviderConfiguration(queue, fetcherConfiguration, PARALLELISM).parallelism)
+    }
+
+    @Test
+    fun `provider requires at least one poller`() {
+        assertThrows(IllegalArgumentException::class.java) { MessageProviderConfiguration(queue, parallelism = 0) }
+        assertThrows(IllegalArgumentException::class.java) { MessageProviderConfiguration(queue, parallelism = -1) }
     }
 
     companion object {

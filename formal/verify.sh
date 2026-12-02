@@ -35,11 +35,15 @@ if ! diff -u "$models/ConsumerLifecycle.tla" ConsumerLifecycle.clean; then
   exit 1
 fi
 
-expect_counterexample() {
-  local module=$1 config=$2 expected=$3 status=0
+check() {
+  local module=$1 config=$2 expected=${3:-} status=0
   java -XX:+UseParallelGC -Xmx512m -cp "$jar" tlc2.TLC -workers 1 -seed 1 -fp 0 \
     -metadir "$scratch/$config.states" -config "$config.cfg" "$module.tla" > "$config.log" 2>&1 || status=$?
-  if [[ $status == 12 ]] &&
+  if [[ -z $expected && $status == 0 ]] &&
+    grep -Fq 'Model checking completed. No error has been found.' "$config.log"; then
+    printf 'PASS %s\n' "$config"
+    grep -E '^[0-9]+ states generated, [0-9]+ distinct states found' "$config.log"
+  elif [[ -n $expected && $status == 12 ]] &&
     grep -Fxq "Error: Invariant $expected is violated." "$config.log"; then
     printf 'EXPECTED COUNTEREXAMPLE %s (%s)\n' "$config" "$expected"
   else
@@ -49,8 +53,10 @@ expect_counterexample() {
   fi
 }
 
-expect_counterexample ConsumerLifecycle ConsumerLifecycle-legacy-duplicate SingleGeneration
-expect_counterexample ConsumerLifecycle ConsumerLifecycle-legacy-join JoinedImpliesNoLiveWorkers
-expect_counterexample SqsDelivery SqsDelivery-legacy-no-report NoSilentFailures
-expect_counterexample SqsDelivery SqsDelivery-duplicate-effects EffectsAtMostOnce
-expect_counterexample SqsDelivery SqsDelivery-stale-success SuccessResponseMeansRemoved
+check ConsumerLifecycle ConsumerLifecycle
+check SqsDelivery SqsDelivery
+check ConsumerLifecycle ConsumerLifecycle-legacy-duplicate SingleGeneration
+check ConsumerLifecycle ConsumerLifecycle-legacy-join JoinedImpliesNoLiveWorkers
+check SqsDelivery SqsDelivery-legacy-no-report NoSilentFailures
+check SqsDelivery SqsDelivery-duplicate-effects EffectsAtMostOnce
+check SqsDelivery SqsDelivery-stale-success SuccessResponseMeansRemoved

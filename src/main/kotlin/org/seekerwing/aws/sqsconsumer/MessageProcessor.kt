@@ -17,6 +17,8 @@ interface MessageProcessor {
 
     /**
      * Processes a set of messages.
+     * The default implementation stops at the first exception. The consumer then acknowledges none of the batch,
+     * which can include messages processed before the exception. Override this method to report partial failures.
      * @return set of messages that could not be processed
      */
     suspend fun processMessages(messages: Set<Message>): Set<Message> {

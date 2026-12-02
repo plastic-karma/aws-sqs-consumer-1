@@ -1,12 +1,8 @@
 package org.seekerwing.aws.sqsconsumer.sqs
 
-import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.DisplayName
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.times
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 import org.seekerwing.aws.sqsconsumer.MessageProcessor
 import org.seekerwing.aws.sqsconsumer.model.Queue
 import org.seekerwing.aws.sqsconsumer.model.QueueContext
@@ -19,48 +15,35 @@ import java.util.concurrent.CompletableFuture
 
 internal class MessageDeleterTest {
 
-    val sqsAsyncClient: SqsAsyncClient = mock()
-
     @Test
-    @DisplayName("validate that deleteMessages invokes SQS deleteMessageBatch")
-    fun deleteMessages() = runTest {
-        val message: Message = Message
-            .builder()
-            .body("HelloWorld")
-            .receiptHandle("ReceiptHandle")
-            .build()
-        val deleteMessageBatchRequest: DeleteMessageBatchRequest = buildDeleteMessageBatchRequest(message)
-
-        whenever(sqsAsyncClient.deleteMessageBatch(deleteMessageBatchRequest))
-            .thenReturn(
-                CompletableFuture.completedFuture(
-                    DeleteMessageBatchResponse
-                        .builder()
-                        .build(),
-                ),
-            )
-
-        val messageProcessor = object : MessageProcessor {
-            override suspend fun processMessage(message: Message) {
-                println("$message")
+    fun `duplicate logical IDs still produce distinct entries for each receipt handle`() = runBlocking {
+        val requests = mutableListOf<DeleteMessageBatchRequest>()
+        val response = DeleteMessageBatchResponse.builder().build()
+        val sqs = object : SqsAsyncClient {
+            override fun deleteMessageBatch(
+                request: DeleteMessageBatchRequest,
+            ): CompletableFuture<DeleteMessageBatchResponse> {
+                requests.add(request)
+                return CompletableFuture.completedFuture(response)
             }
+
+            override fun serviceName() = "sqs"
+
+            override fun close() = Unit
         }
-        val queue = Queue(sqsAsyncClient, "QUEUE_URL", QueueContext(messageProcessor))
-        queue.deleteMessages(setOf(message))
+        val queue = Queue(sqs, "queue-url", QueueContext(object : MessageProcessor {}))
+        val messages = linkedSetOf("receipt-one", "receipt-two").map {
+            Message.builder().messageId("duplicate").receiptHandle(it).build()
+        }.toSet()
 
-        verify(sqsAsyncClient, times(1)).deleteMessageBatch(deleteMessageBatchRequest)
+        assertEquals(response, queue.deleteMessages(messages))
+        assertEquals("queue-url", requests.single().queueUrl())
+        assertEquals(
+            listOf(
+                DeleteMessageBatchRequestEntry.builder().id("0").receiptHandle("receipt-one").build(),
+                DeleteMessageBatchRequestEntry.builder().id("1").receiptHandle("receipt-two").build(),
+            ),
+            requests.single().entries(),
+        )
     }
-
-    private fun buildDeleteMessageBatchRequest(message: Message): DeleteMessageBatchRequest =
-        DeleteMessageBatchRequest.builder()
-            .queueUrl("QUEUE_URL")
-            .entries(
-                listOf(
-                    DeleteMessageBatchRequestEntry.builder()
-                        .id(message.messageId())
-                        .receiptHandle(message.receiptHandle())
-                        .build(),
-                ),
-            )
-            .build()
 }

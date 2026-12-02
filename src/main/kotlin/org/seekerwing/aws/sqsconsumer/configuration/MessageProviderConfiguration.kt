@@ -4,22 +4,18 @@ import org.seekerwing.aws.sqsconsumer.model.Queue
 import org.seekerwing.aws.sqsconsumer.sqs.fetchMessage
 
 /**
- * [MessageProviderConfiguration] provides configuration options for
- * the message provider.
+ * [MessageProviderConfiguration] configures polling for a [Queue].
  *
- * [queue] specifies which [Queue] supplies messages to the
- * [MessageProcessor][org.seekerwing.aws.sqsconsumer.MessageProcessor].
- *
- * [messageFetcherConfiguration] defines [MessageProviderConfiguration] to be provide configuration values for
- * [fetchMessage] to fetch messages
- * from the [Queue].
- *
- * [parallelism] defines the number of coroutines/parallel executors that will be spun up to
- * [fetchMessage] from the provided
- * [Queue].
+ * [queue] supplies messages to its configured processor.
+ * [messageFetcherConfiguration] controls the requests sent by [fetchMessage].
+ * [parallelism] is the number of concurrent pollers for this queue. It must be positive.
  */
 data class MessageProviderConfiguration(
     val queue: Queue,
     val messageFetcherConfiguration: MessageFetcherConfiguration = MessageFetcherConfiguration(),
     val parallelism: Int = 1,
-)
+) {
+    init {
+        require(parallelism > 0) { "Provider parallelism must be positive" }
+    }
+}
