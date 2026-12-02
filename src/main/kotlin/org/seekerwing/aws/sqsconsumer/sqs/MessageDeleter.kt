@@ -7,6 +7,7 @@ import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchRequestEntry
 import software.amazon.awssdk.services.sqs.model.DeleteMessageBatchResponse
 import software.amazon.awssdk.services.sqs.model.Message
 
+/** Deletes the supplied deliveries. Response entry IDs are zero-based positions in this request's iteration order. */
 suspend fun Queue.deleteMessages(messages: Set<Message>): DeleteMessageBatchResponse {
     val deleteMessageBatchRequest: DeleteMessageBatchRequest = DeleteMessageBatchRequest
         .builder()
@@ -18,9 +19,12 @@ suspend fun Queue.deleteMessages(messages: Set<Message>): DeleteMessageBatchResp
         .await()
 }
 
-private fun buildEntries(messages: Set<Message>): List<DeleteMessageBatchRequestEntry> = messages.map {
+private fun buildEntries(messages: Set<Message>): List<DeleteMessageBatchRequestEntry> = messages.mapIndexed {
+        index,
+        message,
+    ->
     DeleteMessageBatchRequestEntry.builder()
-        .id(it.messageId())
-        .receiptHandle(it.receiptHandle())
+        .id(index.toString())
+        .receiptHandle(message.receiptHandle())
         .build()
 }

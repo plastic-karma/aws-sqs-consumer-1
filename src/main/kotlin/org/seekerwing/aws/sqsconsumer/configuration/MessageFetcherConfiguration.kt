@@ -2,9 +2,12 @@ package org.seekerwing.aws.sqsconsumer.configuration
 
 import org.seekerwing.aws.sqsconsumer.sqs.fetchMessage
 
+private const val SQS_MAX_MESSAGES = 10
+private const val SQS_MAX_WAIT_SECONDS = 20
+private const val SQS_MAX_VISIBILITY = 43_200
+
 /**
- * [MessageFetcherConfiguration] provides configuration options for
- * [fetchMessage].
+ * [MessageFetcherConfiguration] provides configuration options for [fetchMessage].
  *
  * [maximumNumberOfMessages] indicates how many messages should be fetched from the queue in a single request;
  * valid values: 1 to 10; default value: 10.
@@ -23,8 +26,19 @@ import org.seekerwing.aws.sqsconsumer.sqs.fetchMessage
  * valid values: > 0. default value 1.
  */
 data class MessageFetcherConfiguration(
-    val maximumNumberOfMessages: Int = 10,
-    val waitTimeSeconds: Int = 20,
+    val maximumNumberOfMessages: Int = SQS_MAX_MESSAGES,
+    val waitTimeSeconds: Int = SQS_MAX_WAIT_SECONDS,
     val visibilityTimeoutSeconds: Int = 30,
     val maxBatchSize: Int = 1,
-)
+) {
+    init {
+        require(maximumNumberOfMessages in 1..SQS_MAX_MESSAGES) {
+            "maximumNumberOfMessages must be in 1..$SQS_MAX_MESSAGES"
+        }
+        require(waitTimeSeconds in 0..SQS_MAX_WAIT_SECONDS) { "waitTimeSeconds must be in 0..$SQS_MAX_WAIT_SECONDS" }
+        require(visibilityTimeoutSeconds in 0..SQS_MAX_VISIBILITY) {
+            "visibilityTimeoutSeconds must be in 0..$SQS_MAX_VISIBILITY"
+        }
+        require(maxBatchSize > 0) { "maxBatchSize must be positive" }
+    }
+}
